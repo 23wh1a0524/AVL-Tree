@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AVL Tree Visualizer</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f5f7fa;
+            margin: 0;
+            padding: 30px 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            font-size: 2em;
+        }
+        p.subtitle {
+            text-align: center;
+            color: #7f8c8d;
+            margin-bottom: 25px;
+            font-size: 1em;
+        }
+        #controls {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        input {
+            padding: 10px 16px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            width: 200px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #4682B4;
+            box-shadow: 0 0 0 3px rgba(70,130,180,0.2);
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 14px rgba(0,0,0,0.12);
+        }
+        button:nth-child(2) { background: #27ae60; color: white; }
+        button:nth-child(3) { background: #e74c3c; color: white; }
+        button:nth-child(4) { background: #34495e; color: white; }
+
+        canvas {
+            background: #fdfdfd;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+            display: block;
+            margin: 0 auto 15px;
+        }
+        #messages {
+            min-height: 40px;
+            padding: 10px 18px;
+            margin: 10px 0;
+            border-radius: 8px;
+            font-size: 16px;
+            text-align: center;
+            font-weight: 500;
+        }
+        .success { background: #d5f5e3; color: #27ae60; }
+        .error { background: #fadbd8; color: #e74c3c; }
+        .info { background: #d6eaf8; color: #2980b9; }
+
+        #info {
+            text-align: center;
+            font-size: 17px;
+            color: #2c3e50;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AVL Tree Visualizer</h1>
+        <p class="subtitle">Insert or delete integer values and observe self-balancing</p>
+
+        <div id="controls">
+            <input type="number" id="value" placeholder="Enter integer value" />
+            <button onclick="insertValue()">Insert</button>
+            <button onclick="deleteValue()">Delete</button>
+            <button onclick="clearTree()">Clear Tree</button>
+        </div>
+
+        <div id="messages"></div>
+
+        <canvas id="canvas" width="900" height="450"></canvas>
+
+        <div id="info">Tree Height: 0 | Nodes: 0</div>
+    </div>
+
+    <script>
+        class Node {
+            constructor(value) {
+                this.value = value;
+                this.left = null;
+                this.right = null;
+                this.height = 1;
+            }
+        }
+
+        class AVLTree {
+            constructor() {
+                this.root = null;
+                this.lastOperation = "";
+            }
+
+            getHeight(node) { return node ? node.height : 0; }
+            updateHeight(node) { node.height = Math.max(this.getHeight(node.left), this.getHeight(node.right)) + 1; }
+            getBalance(node) { return node ? this.getHeight(node.left) - this.getHeight(node.right) : 0; }
+
+            rightRotate(y) {
+                const x = y.left;
+                const T2 = x.right;
+                x.right = y; y.left = T2;
+                this.updateHeight(y); this.updateHeight(x);
+                this.lastOperation = "Performed Right Rotation (LL imbalance)";
+                return x;
+            }
+
+            leftRotate(x) {
+                const y = x.right;
+                const T2 = y.left;
+                y.left = x; x.right = T2;
+                this.updateHeight(x); this.updateHeight(y);
+                this.lastOperation = "Performed Left Rotation (RR imbalance)";
+                return y;
+            }
+
+            insert(node, value) {
+                if (!node) {
+                    this.lastOperation = `Inserted node: ${value}`;
+                    return new Node(value);
+                }
+                if (value < node.value) node.left = this.insert(node.left, value);
+                else if (value > node.value) node.right = this.insert(node.right, value);
+                else { this.lastOperation = "Duplicate value ignored"; return node; }
+
+                this.updateHeight(node);
+                const balance = this.getBalance(node);
+
+                if (balance > 1 && value < node.left.value) return this.rightRotate(node);
+                if (balance < -1 && value > node.right.value) return this.leftRotate(node);
+                if (balance > 1 && value > node.left.value) {
+                    node.left = this.leftRotate(node.left);
+                    this.lastOperation = "Performed Left-Right Rotation (LR imbalance)";
+                    return this.rightRotate(node);
+                }
+                if (balance < -1 && value < node.right.value) {
+                    node.right = this.rightRotate(node.right);
+                    this.lastOperation = "Performed Right-Left Rotation (RL imbalance)";
+                    return this.leftRotate(node);
+                }
+                return node;
+            }
+
+            minValueNode(node) {
+                let current = node;
+                while (current.left) current = current.left;
+                return current;
+            }
+
+            delete(node, value) {
+                if (!node) { this.lastOperation = `Value ${value} not found`; return node; }
+                if (value < node.value) node.left = this.delete(node.left, value);
+                else if (value > node.value) node.right = this.delete(node.right, value);
+                else {
+                    this.lastOperation = `Deleted node: ${value}`;
+                    if (!node.left && !node.right) return null; // Leaf node
+                    if (!node.left || !node.right) return node.left || node.right; // One child
+                    // Two children
+                    const temp = this.minValueNode(node.right);
+                    node.value = temp.value;
+                    node.right = this.delete(node.right, temp.value);
+                }
+
+                if (!node) return node;
+                this.updateHeight(node);
+                const balance = this.getBalance(node);
+
+                if (balance > 1 && this.getBalance(node.left) >= 0) return this.rightRotate(node);
+                if (balance > 1 && this.getBalance(node.left) < 0) { node.left = this.leftRotate(node.left); return this.rightRotate(node); }
+                if (balance < -1 && this.getBalance(node.right) <= 0) return this.leftRotate(node);
+                if (balance < -1 && this.getBalance(node.right) > 0) { node.right = this.rightRotate(node.right); return this.leftRotate(node); }
+
+                return node;
+            }
+
+            countNodes(node) { return node ? 1 + this.countNodes(node.left) + this.countNodes(node.right) : 0; }
+
+            drawTree(canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (!this.root) return;
+                this.drawNode(ctx, this.root, canvas.width / 2, 60, canvas.width / 4);
+            }
+
+            drawNode(ctx, node, x, y, offset) {
+                if (!node) return;
+
+                ctx.fillStyle = '#4682B4';
+                ctx.beginPath();
+                ctx.arc(x, y, 30, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#2c5282';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 17px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(node.value, x, y - 5);
+                ctx.font = '12px Arial';
+                ctx.fillText(`h:${node.height}`, x, y + 10);
+
+                ctx.strokeStyle = '#7f8c8d';
+                ctx.lineWidth = 2;
+                if (node.left) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + 30);
+                    ctx.lineTo(x - offset, y + 80);
+                    ctx.stroke();
+                    this.drawNode(ctx, node.left, x - offset, y + 90, offset / 2);
+                }
+                if (node.right) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, y + 30);
+                    ctx.lineTo(x + offset, y + 80);
+                    ctx.stroke();
+                    this.drawNode(ctx, node.right, x + offset, y + 90, offset / 2);
+                }
+            }
+        }
+
+        const tree = new AVLTree();
+        const canvas = document.getElementById('canvas');
+        const messagesDiv = document.getElementById('messages');
+
+        function showMessage(text, type = 'info') {
+            messagesDiv.textContent = text;
+            messagesDiv.className = type;
+        }
+
+        function insertValue() {
+            const val = parseInt(document.getElementById('value').value);
+            if (isNaN(val)) { showMessage('Please enter a valid integer', 'error'); return; }
+            tree.root = tree.insert(tree.root, val);
+            tree.drawTree(canvas);
+            updateInfo();
+            showMessage(tree.lastOperation, tree.lastOperation.includes('Rotation') || tree.lastOperation.includes('Inserted') ? 
+                (tree.lastOperation.includes('Inserted') ? 'success' : 'info') : 'error');
+            document.getElementById('value').value = '';
+        }
+
+        function deleteValue() {
+            const val = parseInt(document.getElementById('value').value);
+            if (isNaN(val)) { showMessage('Please enter a valid integer', 'error'); return; }
+            const originalRoot = tree.root; // To check if deletion happened
+            tree.root = tree.delete(tree.root, val);
+            if (tree.lastOperation === `Value ${val} not found`) {
+                showMessage(tree.lastOperation, 'error');
+            } else {
+                tree.drawTree(canvas);
+                updateInfo();
+                showMessage(tree.lastOperation, 'success');
+            }
+            document.getElementById('value').value = '';
+        }
+
+        function clearTree() {
+            tree.root = null;
+            tree.drawTree(canvas);
+            updateInfo();
+            showMessage('Tree cleared', 'info');
+        }
+
+        function updateInfo() {
+            const height = tree.root ? tree.root.height : 0;
+            const nodes = tree.root ? tree.countNodes(tree.root) : 0;
+            document.getElementById('info').innerText = `Tree Height: ${height} | Nodes: ${nodes}`;
+        }
+
+        tree.drawTree(canvas);
+        updateInfo();
+    </script>
+</body>
+</html>
